@@ -1,0 +1,50 @@
+-- StarterPlayer > StarterPlayerScripts に LocalScript を挿入
+-- このスクリプトは、自分のVoice Chat (VC) の聞こえる範囲をカスタマイズします。
+-- New Audio API (VoiceChatService.UseAudioApi が有効な場合) で動作します。
+-- デフォルト範囲 (約80 studs) を、例: 200 studs まで拡張。
+
+local Players = game:GetService("Players")
+local VoiceChatService = game:GetService("VoiceChatService")
+
+local player = Players.LocalPlayer
+
+-- Audio API が有効かチェック
+if not VoiceChatService.UseAudioApi then
+    warn("このゲームはNew Audio API を使用していません。VC範囲変更ができません。")
+    return
+end
+
+-- カスタム距離減衰曲線を作成 (距離: ボリューム 0~1)
+-- 例: 50 studs 以内 = フルボリューム, 100 studs = 50%, 200 studs = 無音
+local function createVoiceCurve(minDist, maxDist)
+    local curve = {}
+    local step = 5  -- 細かさ調整
+    for dist = minDist, maxDist, step do
+        -- 二次関数で滑らかに減衰 (デフォルトに近い)
+        local normalizedDist = (dist - minDist) / (maxDist - minDist)
+        curve[dist] = 1 - (normalizedDist ^ 2)  -- 0~1 にマップ
+    end
+    curve[maxDist] = 0  -- 最大距離で確実に無音
+    return curve
+end
+
+local voiceCurve = createVoiceCurve(7, 200)  -- 最小7 studs, 最大200 studs に変更可能
+
+-- AudioEmitter を設定
+local function setupVoiceEmitter(character)
+    local head = character:WaitForChild("Head")
+    local emitter = head:WaitForChild("AudioEmitter", 10)  -- 10秒待機
+    
+    if emitter then
+        emitter:SetDistanceAttenuation(voiceCurve)
+        print("VC範囲を200 studs に変更しました！")
+    else
+        warn("AudioEmitter が見つかりませんでした。")
+    end
+end
+
+-- キャラクター生成時に適用
+player.CharacterAdded:Connect(setupVoiceEmitter)
+if player.Character then
+    setupVoiceEmitter(player.Character)
+end
